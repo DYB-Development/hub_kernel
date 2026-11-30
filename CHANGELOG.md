@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-11-30
+
 ### Added
 - The business time zone: the app sets it once with `HubKernel.time_zone_reader = -> { "America/Chicago" }`, and every hub that extends `HubKernel::Ports` answers `time_zone`, read from the reader on each call, and `today`, the current date in that zone. `HubKernel.time_zone` and `HubKernel.today` answer the same with no hub at hand. Reading the time zone before the app set a reader raises `HubKernel::UnwiredPortError` saying the business time zone is not wired, and the start check does not check it. A hub that declares its own `port :time_zone_reader, as: :time_zone` keeps answering from that port.
 
