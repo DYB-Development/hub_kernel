@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-11-30
+
 ### Fixed
 - A `belongs_to_port` or `has_many_port` link names the model the app filled the port with from the top level, so a model in a namespace that has its own class of the same name, such as `Bookkeeping::Ledger` beside `Bookkeeping::Account` linking through a port filled with `Account`, links to `Account` in place of `Bookkeeping::Account`.
 
