@@ -76,6 +76,16 @@ module HubKernel
       assert_equal Job, plan.reflect_on_association(:job)&.klass
     end
 
+    test "a model in a namespace that has its own class named like the filled model links to the filled model" do
+      bookkeeping = self.class.const_set(:Bookkeeping, Module.new)
+      bookkeeping.const_set(:HubKernel, Module.new).const_set(:PortAssociationsTest, Module.new).const_set(:Job, Class.new(ActiveRecord::Base) { self.table_name = "port_jobs" })
+      ledger = bookkeeping.const_set(:Ledger, Class.new(ActiveRecord::Base) { self.table_name = "port_quotes" })
+
+      ledger.belongs_to_port :job, port: Sales, record: :job_record
+
+      assert_equal Job, ledger.reflect_on_association(:job)&.klass
+    end
+
     test "every option a belongs_to takes other than its class name reaches the association" do
       options = Quote.reflect_on_association(:first_job).options
 
@@ -148,6 +158,16 @@ module HubKernel
       jobs = Job.includes(:quotes).joins(:quotes).where(quotes: { wanted: %w[Roof Deck] }).order(quotes: { wanted: :asc })
 
       assert_equal [ [ "Deck" ], [ "Roof" ] ], jobs.map { |job| job.quotes.map(&:wanted) }
+    end
+
+    test "a model in a namespace that has its own class named like the filled model lists the filled model's records" do
+      payroll = self.class.const_set(:Payroll, Module.new)
+      payroll.const_set(:HubKernel, Module.new).const_set(:PortAssociationsTest, Module.new).const_set(:Quote, Class.new(ActiveRecord::Base) { self.table_name = "port_quotes" })
+      crew = payroll.const_set(:Crew, Class.new(ActiveRecord::Base) { self.table_name = "port_jobs" })
+
+      crew.has_many_port :quotes, port: Sales, record: :quote_record, foreign_key: :job_id
+
+      assert_equal Quote, crew.reflect_on_association(:quotes)&.klass
     end
 
     test "every option a has_many takes other than its class name reaches the has-many link" do
