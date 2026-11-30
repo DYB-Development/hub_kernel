@@ -34,6 +34,8 @@ module HubKernel
 
     def time_zone = HubKernel.time_zone
 
+    def today = Time.current.in_time_zone(time_zone).to_date
+
     def unwired_ports
       declared_ports.reject { |name| instance_variable_get(:"@#{name}") }.map { |name| unwired_message(name) }
     end

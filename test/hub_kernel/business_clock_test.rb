@@ -37,5 +37,13 @@ module HubKernel
 
       assert_equal "America/Chicago", Scheduling.time_zone
     end
+
+    test "a hub answers today's date in the business time zone" do
+      HubKernel.time_zone_reader = -> { "America/Chicago" }
+
+      travel_to Time.utc(2026, 3, 10, 3, 0) do
+        assert_equal Date.new(2026, 3, 9), Scheduling.today
+      end
+    end
   end
 end
