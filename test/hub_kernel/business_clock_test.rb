@@ -27,6 +27,15 @@ module HubKernel
       assert_equal "America/Chicago", HubKernel.time_zone
     end
 
+    test "a change to the host's setting is read on the next call" do
+      setting = "America/Chicago"
+      HubKernel.time_zone_reader = -> { setting }
+      HubKernel.time_zone
+      setting = "Asia/Tokyo"
+
+      assert_equal "Asia/Tokyo", HubKernel.time_zone
+    end
+
     test "reading the business time zone before the host set a reader says it is not wired" do
       assert_raises(HubKernel::UnwiredPortError, match: "hub_kernel's business time zone is not wired") { HubKernel.time_zone }
     end
