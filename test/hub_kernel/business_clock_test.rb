@@ -10,8 +10,15 @@ module HubKernel
       extend HubKernel::Ports
     end
 
+    module Rostering
+      extend HubKernel::Ports
+
+      port :time_zone_reader, as: :time_zone
+    end
+
     teardown do
       HubKernel.time_zone_reader = nil
+      Rostering.time_zone_reader = nil
     end
 
     test "the business time zone is what the host's reader answers" do
@@ -43,6 +50,15 @@ module HubKernel
 
       travel_to Time.utc(2026, 3, 10, 3, 0) do
         assert_equal Date.new(2026, 3, 9), Scheduling.today
+      end
+    end
+
+    test "a hub that declares its own time zone port gives today's date in its own zone" do
+      HubKernel.time_zone_reader = -> { "UTC" }
+      Rostering.time_zone_reader = -> { "America/Chicago" }
+
+      travel_to Time.utc(2026, 3, 10, 3, 0) do
+        assert_equal Date.new(2026, 3, 9), Rostering.today
       end
     end
   end
