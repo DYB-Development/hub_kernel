@@ -1,5 +1,6 @@
 require "active_support/core_ext/string/inflections"
 require "hub_kernel/hubs"
+require "hub_kernel/business_clock"
 
 require "hub_kernel/exposes"
 
@@ -30,6 +31,8 @@ module HubKernel
     end
 
     def port_names = declared_ports.dup
+
+    def time_zone = HubKernel.time_zone
 
     def unwired_ports
       declared_ports.reject { |name| instance_variable_get(:"@#{name}") }.map { |name| unwired_message(name) }

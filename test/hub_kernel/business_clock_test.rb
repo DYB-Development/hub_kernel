@@ -1,9 +1,14 @@
 require "test_helper"
 require "hub_kernel/business_clock"
+require "hub_kernel/ports"
 
 module HubKernel
   class BusinessClockTest < ActiveSupport::TestCase
     include ActiveSupport::Testing::TimeHelpers
+
+    module Scheduling
+      extend HubKernel::Ports
+    end
 
     teardown do
       HubKernel.time_zone_reader = nil
@@ -25,6 +30,12 @@ module HubKernel
       travel_to Time.utc(2026, 3, 10, 3, 0) do
         assert_equal Date.new(2026, 3, 9), HubKernel.today
       end
+    end
+
+    test "a hub answers the business time zone the host set" do
+      HubKernel.time_zone_reader = -> { "America/Chicago" }
+
+      assert_equal "America/Chicago", Scheduling.time_zone
     end
   end
 end
