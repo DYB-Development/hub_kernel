@@ -102,6 +102,33 @@ returns its answer. An error it raises reaches the caller unchanged. Calling a p
 app left unfilled raises `HubKernel::UnwiredPortError`, such as "Supplies' spend
 recorder is not wired".
 
+### The business time zone
+The app sets one business time zone for every hub, with a callable that answers a
+time zone name:
+
+```ruby
+Rails.application.config.to_prepare do
+  HubKernel.time_zone_reader = -> { "America/Chicago" }
+end
+```
+
+Every hub that extends `HubKernel::Ports` then answers `time_zone`, which calls the
+reader each time so a changed setting is read on the next call, and `today`, which is
+the current date in that zone:
+
+```ruby
+Supplies.time_zone # => "America/Chicago"
+Supplies.today     # => the current date in Chicago
+```
+
+`HubKernel.time_zone` and `HubKernel.today` answer the same for code that has no hub at
+hand. Reading either before the app set a reader raises `HubKernel::UnwiredPortError`
+with "hub_kernel's business time zone is not wired". The start check does not check it,
+so an app whose hubs never read the time zone need not set one.
+
+A hub that declares its own `port :time_zone_reader, as: :time_zone` keeps answering
+from that port, and its `today` uses that zone.
+
 ### Record ports
 A record port is a port the app fills with an Active Record model class, so a hub can
 name a model another part of the app owns without naming its class. The hub declares it
