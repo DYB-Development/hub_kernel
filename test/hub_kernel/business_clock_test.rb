@@ -3,6 +3,8 @@ require "hub_kernel/business_clock"
 
 module HubKernel
   class BusinessClockTest < ActiveSupport::TestCase
+    include ActiveSupport::Testing::TimeHelpers
+
     teardown do
       HubKernel.time_zone_reader = nil
     end
@@ -15,6 +17,14 @@ module HubKernel
 
     test "reading the business time zone before the host set a reader says it is not wired" do
       assert_raises(HubKernel::UnwiredPortError, match: "hub_kernel's business time zone is not wired") { HubKernel.time_zone }
+    end
+
+    test "today is the date in the business time zone, not in UTC" do
+      HubKernel.time_zone_reader = -> { "America/Chicago" }
+
+      travel_to Time.utc(2026, 3, 10, 3, 0) do
+        assert_equal Date.new(2026, 3, 9), HubKernel.today
+      end
     end
   end
 end
