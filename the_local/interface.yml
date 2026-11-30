@@ -7,6 +7,7 @@ install:
   - HubKernel::UnwiredPortError
   - HubKernel::Authz.check
   - HubKernel::Context.scope
+  - HubKernel.time_zone_reader=
   - HubKernel::Conformance::Hub
   - HubKernel::Crossings
   - HubKernel::Conformance::Crossings
@@ -15,6 +16,10 @@ develop:
   - bin/rails generate hub_kernel:hub
   - HubKernel::Ports
   - port
+  - time_zone
+  - today
+  - HubKernel.time_zone
+  - HubKernel.today
   - HubKernel::Exposes
   - exposes
   - exposed
@@ -31,6 +36,7 @@ develop:
 sources:
   - lib/hub_kernel.rb
   - lib/hub_kernel/ports.rb
+  - lib/hub_kernel/business_clock.rb
   - lib/hub_kernel/hubs.rb
   - lib/hub_kernel/action.rb
   - lib/hub_kernel/crossings.rb

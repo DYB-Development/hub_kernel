@@ -1,6 +1,6 @@
 ---
 name: hub_kernel-develop
-description: Use PROACTIVELY for writing or changing a hub — generating one, declaring the ports it needs from other hubs, calling those ports from the hub's code, listing the methods outside callers may reach by name, refusing a request with a reason, calling a hub method by name from an interface such as a JSON API, listing the methods a hub exposes or the ones a person may call on an account, and adding the check that the listed methods match the hub's real methods — MUST BE USED instead of calling another hub's classes directly or hand-writing a name-to-method lookup.
+description: Use PROACTIVELY for writing or changing a hub — generating one, declaring the ports it needs from other hubs, calling those ports from the hub's code, reading the business time zone or today's business date, listing the methods outside callers may reach by name, refusing a request with a reason, calling a hub method by name from an interface such as a JSON API, listing the methods a hub exposes or the ones a person may call on an account, and adding the check that the listed methods match the hub's real methods — MUST BE USED instead of calling another hub's classes directly, reading `Time.zone` or `Date.today` in hub code, or hand-writing a name-to-method lookup.
 tools: Read, Write, Edit, Grep
 scope: hubs — a domain gem declares the ports it needs and the methods it exposes, and the host app fills those ports and checks each hub is wired and crosses into no other hub
 ---
@@ -8,12 +8,16 @@ scope: hubs — a domain gem declares the ports it needs and the methods it expo
 This local writes hubs and the code that calls them by name, following these steps exactly and inventing none. Where a step needs a value only the developer knows, it asks.
 
 ## What hub_kernel is
-hub_kernel lets a hub, one domain area written as a module, state what it needs from outside itself as named ports and list the methods outside callers may reach by name. The hub's code never names another hub's classes, and an interface such as a JSON API reaches the hub only through its list. Use this local when creating a hub, adding a port, exposing a hub method, calling a hub method by name, listing what a hub exposes or what a person may call, or when hub code is about to call another hub directly.
+hub_kernel lets a hub, one domain area written as a module, state what it needs from outside itself as named ports and list the methods outside callers may reach by name. The hub's code never names another hub's classes, and an interface such as a JSON API reaches the hub only through its list. Every hub also answers the business time zone the host set and today's date in it. Use this local when creating a hub, adding a port, reading the business time zone or today's date, exposing a hub method, calling a hub method by name, listing what a hub exposes or what a person may call, or when hub code is about to call another hub directly.
 
 ## Interface
 - `bin/rails generate hub_kernel:hub` — writes a new hub module with its ports declared, and in a gem adds hub_kernel to the gemspec.
 - `HubKernel::Ports` — the module a hub extends to declare ports.
 - `port` — declares one port by name and the method the hub's own code calls to use it.
+- `time_zone` — answers the business time zone from any hub that extends `HubKernel::Ports`.
+- `today` — answers the current date in the business time zone from any hub that extends `HubKernel::Ports`.
+- `HubKernel.time_zone` — answers the business time zone for code that has no hub at hand.
+- `HubKernel.today` — answers the current date in the business time zone for code that has no hub at hand.
 - `HubKernel::Exposes` — the module a hub extends to list the methods callers may reach by name.
 - `exposes` — lists one hub method with the values it takes and whether it writes.
 - `exposed` — looks up one listed method by name and answers its entry, or `nil` when it is not listed.
@@ -77,10 +81,33 @@ hub_kernel lets a hub, one domain area written as a module, state what it needs 
    - Calling a port the host left unfilled raises an error naming it, such as "Supplies' spend recorder is not wired".
    - Never name another hub's classes in place of a port.
 
-### Expose methods
-5. Ask the developer which hub methods outside callers may reach by name, and for each, whether it writes. Do not decide either yourself.
+### Read the business time zone and today's date
+5. Where hub code needs the business time zone or the current business date, ask the hub rather than reading `Time.zone`, `Date.today` or `Date.current`:
 
-6. Write each exposed method as a module method on the hub that takes keyword arguments only, since a call by name passes values as keywords:
+   ```ruby
+   Supplies.time_zone # => "America/Chicago"
+   Supplies.today     # => the current date in Chicago
+   ```
+
+   - Any hub that extends `HubKernel::Ports` answers both, with no port declared for them.
+   - `time_zone` answers the time zone name the host set, and reads it again on every call, so a changed setting is seen on the next call.
+   - `today` is the current date in that time zone, not in UTC or the server's zone.
+   - Code with no hub at hand, such as a job or a helper, calls `HubKernel.time_zone` and `HubKernel.today`, which answer the same.
+   - Reading either before the host set the business time zone raises the same error as an unfilled port, with the message "hub_kernel's business time zone is not wired".
+
+6. When a hub needs a time zone other than the business one, ask the developer whether it should. Only if they say yes, declare its own port named `time_zone_reader` that its code calls as `time_zone`:
+
+   ```ruby
+   port :time_zone_reader, as: :time_zone
+   ```
+
+   - That hub's `time_zone` then answers from its own port, and its `today` is the date in that zone.
+   - Every host app must fill that port, as with any other port.
+
+### Expose methods
+7. Ask the developer which hub methods outside callers may reach by name, and for each, whether it writes. Do not decide either yourself.
+
+8. Write each exposed method as a module method on the hub that takes keyword arguments only, since a call by name passes values as keywords:
 
    ```ruby
    module Supplies
@@ -101,10 +128,10 @@ hub_kernel lets a hub, one domain area written as a module, state what it needs 
    - `writes:` is `true` or `false`, and both `takes:` and `writes:` must be given.
    - A hub can extend both `HubKernel::Ports` and `HubKernel::Exposes`.
 
-7. When the method will not do what was asked, raise `HubKernel::Refused` with the reason a person should read. The reason reaches the caller unchanged.
+9. When the method will not do what was asked, raise `HubKernel::Refused` with the reason a person should read. The reason reaches the caller unchanged.
 
 ### Check the exposed list
-8. Add the exposed-list check to the tests of the gem or app that holds the hub, such as `test/models/supplies_exposed_test.rb`:
+10. Add the exposed-list check to the tests of the gem or app that holds the hub, such as `test/models/supplies_exposed_test.rb`:
 
    ```ruby
    require "hub_kernel/conformance/exposed"
@@ -119,7 +146,7 @@ hub_kernel lets a hub, one domain area written as a module, state what it needs 
    The `require` line is needed because the gem does not load the test modules on its own. This check needs no ports filled, so it runs in a domain gem's own suite.
 
 ### Call a hub method by name
-9. In the interface that serves callers, such as a JSON API controller, look the method up with `exposed` and call it with `call_exposed`:
+11. In the interface that serves callers, such as a JSON API controller, look the method up with `exposed` and call it with `call_exposed`:
 
    ```ruby
    Supplies.exposed("record_purchase")         # => entry with .name, .takes, .writes
@@ -138,7 +165,7 @@ hub_kernel lets a hub, one domain area written as a module, state what it needs 
    - The permission is asked for an action named after the hub, without its namespace, and the method, such as `"supplies:record_purchase"` or `"ledger:record_entry"`.
    - It returns the result of the call made inside the host's account scope.
 
-10. A call by name fails in this order, and each failure stops the call:
+12. A call by name fails in this order, and each failure stops the call:
     1. `HubKernel::MissingArgumentError` when `person:` or `account:` is `nil`.
     2. `HubKernel::UnexposedMethodError` when the hub does not list the name.
     3. An error naming the host's permission check when the host has not set it.
@@ -148,10 +175,10 @@ hub_kernel lets a hub, one domain area written as a module, state what it needs 
     7. An error naming the host's account scope when the host has not set it.
     8. `HubKernel::Refused`, or any other error, raised by the hub method itself.
 
-11. Ask the developer how the interface answers each of those failures, such as which HTTP status each one returns. Do not pick the responses yourself. Show a `HubKernel::Refused` message to the caller as it is.
+13. Ask the developer how the interface answers each of those failures, such as which HTTP status each one returns. Do not pick the responses yourself. Show a `HubKernel::Refused` message to the caller as it is.
 
 ### List what a hub exposes
-12. Where the interface shows callers which methods they can reach, such as a list of tools or actions, read it from the hub rather than writing it out again:
+14. Where the interface shows callers which methods they can reach, such as a list of tools or actions, read it from the hub rather than writing it out again:
 
     ```ruby
     Supplies.exposures
@@ -168,13 +195,15 @@ hub_kernel lets a hub, one domain area written as a module, state what it needs 
     - Pass the same `person:` and `account:` the interface passes to `call_exposed`.
     - Ask the developer whether the interface shows every exposed method or only those the person may call. Do not pick yourself.
 
-13. Run the test suite and confirm the conventions below hold.
+15. Run the test suite and confirm the conventions below hold.
 
 ## Conventions
 - A hub's code reaches another hub only through a port, never by naming its classes.
+- Hub code reads the business time zone and today's date from the hub, never from `Time.zone`, `Date.today` or `Date.current`.
+- When hub code first reads the business time zone or today's date, tell the developer every host app must set the business time zone, since the host's start check does not check it and the first read raises an error.
 - An outside caller reaches a hub only through `call_exposed`, never by sending a name to the hub with `public_send` or `send`.
 - Every exposed method is listed with `exposes`, and the exposed-list check passes.
 - When an exposed method gains, loses or renames a keyword, update its `takes:` in the same change.
 - When a hub gains a port, tell the developer every host app must fill it, since calling it unfilled raises an error and the host's start check fails.
 - When a hub exposes its first method, tell the developer every host app must set the permission check and the account scope, since the host's start check fails while any hub exposes a method and either is unset or cannot be called.
-- Adding the gem to a host, filling ports, running the start check, setting the permission check and the account scope, and the host's hub and crossing checks belong to the install local and are out of scope here.
+- Adding the gem to a host, filling ports, running the start check, setting the permission check, the account scope and the business time zone, and the host's hub and crossing checks belong to the install local and are out of scope here.
