@@ -9,7 +9,7 @@ module HubKernel
       refuse_writing_options(name, options)
       refuse_non_hub(name, port)
       port.link_record(record, [ self.name, name ]) do |model|
-        belongs_to name, read_only(scope), **options, class_name: model.name
+        belongs_to name, read_only(scope), **options, class_name: "::#{model.name}"
         refuse_creating_through(name)
       end
     end

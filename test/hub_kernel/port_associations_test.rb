@@ -76,6 +76,16 @@ module HubKernel
       assert_equal Job, plan.reflect_on_association(:job)&.klass
     end
 
+    test "a model in a namespace that has its own class named like the filled model links to the filled model" do
+      bookkeeping = self.class.const_set(:Bookkeeping, Module.new)
+      bookkeeping.const_set(:HubKernel, Module.new).const_set(:PortAssociationsTest, Module.new).const_set(:Job, Class.new(ActiveRecord::Base) { self.table_name = "port_jobs" })
+      ledger = bookkeeping.const_set(:Ledger, Class.new(ActiveRecord::Base) { self.table_name = "port_quotes" })
+
+      ledger.belongs_to_port :job, port: Sales, record: :job_record
+
+      assert_equal Job, ledger.reflect_on_association(:job)&.klass
+    end
+
     test "every option a belongs_to takes other than its class name reaches the association" do
       options = Quote.reflect_on_association(:first_job).options
 
